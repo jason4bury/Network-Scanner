@@ -1,0 +1,21 @@
+{
+  "AppName": "Network Scanner",
+  "EntryScript": "src\\Network-Scanner.ps1",
+  "Icon": "assets\\Network-Scanner.ico",
+  "Side": "Home",
+  "Description": "PowerShell/WPF tool for listing every device on the home network",
+  "RequireAdmin": false,
+  "Release": {
+    "Files": {
+      "Network-Scanner.ps1": "src\\Network-Scanner.ps1",
+      "New-NetworkScannerShortcut.ps1": "src\\New-NetworkScannerShortcut.ps1",
+      "Network Scanner.cmd": "release\\Network Scanner.cmd",
+      "assets\\Network-Scanner.ico": "assets\\Network-Scanner.ico",
+      "assets\\Network-Scanner.png": "assets\\Network-Scanner.png",
+      "README.md": "README.md",
+      "CHANGELOG.md": "CHANGELOG.md",
+      "LICENSE": "LICENSE"
+    },
+    "Shortcut": "New-NetworkScannerShortcut.ps1"
+  }
+}
