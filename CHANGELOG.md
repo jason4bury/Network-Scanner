@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.01] - 2026-12-01
+### Changed
+- **Help** has a Search section: find a device by its name, IP address or hardware address.
+
 ## [1.00] - 2026-11-21
 First release.
 

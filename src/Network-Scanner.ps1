@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Network Scanner v<version>".
 $script:AppName     = 'Network Scanner'
-$script:AppVersion  = '1.00'
+$script:AppVersion  = '1.01'
 $script:Description = 'PowerShell/WPF tool for listing every device on the home network'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Network-Scanner'
@@ -475,6 +475,9 @@ Many devices don't give their name (phones and tablets often use a private, made
 
 NEW DEVICES
 A device that has never been seen before is marked New (from the second scan on), so you can spot something that shouldn't be there. Known says since when the app has known each device.
+
+SEARCH
+Type in the search box to find a device by its name, IP address or hardware address.
 
 OTHER BUTTONS
 Open in browser opens the device's web page (http://its address), handy for routers, NAS boxes and printers. Copy IP copies its address. Forget removes a device you no longer have from the list of known devices.
