@@ -6,7 +6,7 @@
 
 Every device on your home network, with its name, IP address and hardware address.
 
-![Version](https://img.shields.io/badge/version-v1.02-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/Network-Scanner)
+![Version](https://img.shields.io/badge/version-v1.03-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/Network-Scanner)
 
 
 ## ✨ Features
@@ -17,7 +17,7 @@ Network Scanner is a PowerShell/WPF tool that lists every device on your home ne
 - **Your names**: give any device a name you'll recognise (Name... or double-click). Names are kept by hardware address, so they stay with the device when its IP address changes. Phones and tablets that use a private Wi-Fi address are pointed out.
 - **New devices are marked**, so you can spot something that shouldn't be on your network.
 - **Your network at a glance**: this PC's address, the router, and your Wi-Fi name, signal and band.
-- Open in browser (routers, NAS boxes, printers), Copy IP, Forget, search, light and dark looks, Help and an About box.
+- Open in browser (routers, NAS boxes, printers), Copy IP, Forget, search (with a Clear button), light and dark looks, Help and an About box.
 
 ## 🖼️ Screenshots
 
@@ -30,7 +30,7 @@ Network Scanner is a PowerShell/WPF tool that lists every device on your home ne
 
 ## 📦 Installation
 
-1. Download `Network-Scanner-v1.02.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
+1. Download `Network-Scanner-v1.03.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
 2. Double-click **Network Scanner.cmd** in the unzipped folder. It makes a **Network Scanner** shortcut there and in the Start menu, and starts the tool. From then on, use the shortcut, the Start menu or a pinned taskbar button.
 
 Nothing is installed and no Windows settings are changed. The shortcut runs the script with PowerShell's execution policy bypassed for that run only.

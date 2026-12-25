@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Network Scanner v<version>".
 $script:AppName     = 'Network Scanner'
-$script:AppVersion  = '1.02'
+$script:AppVersion  = '1.03'
 $script:Description = 'PowerShell/WPF tool for listing every device on the home network'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Network-Scanner'
@@ -478,7 +478,7 @@ NEW DEVICES
 A device that has never been seen before is marked New (from the second scan on), so you can spot something that shouldn't be there. Known says since when the app has known each device.
 
 SEARCH
-Type in the search box to find a device by its name, IP address or hardware address.
+Type in the search box to find a device by its name, IP address or hardware address. Clear (or Esc) empties it.
 
 OTHER BUTTONS
 Open in browser opens the device's web page (http://its address), handy for routers, NAS boxes and printers. Copy IP copies its address. Forget removes a device you no longer have from the list of known devices.
@@ -558,10 +558,11 @@ STYLES
     <ProgressBar x:Name="Progress" DockPanel.Dock="Bottom" Height="3" Visibility="Hidden"/>
     <DockPanel DockPanel.Dock="Top" Margin="18,14,18,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-        <Grid Width="200" Margin="0,0,8,0">
+        <Grid Width="200">
           <TextBox x:Name="TxtSearch" ToolTip="Find a device by name, address or hardware address"/>
           <TextBlock x:Name="TxtHint" Text="Search" Foreground="{Soft}" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
         </Grid>
+        <Button x:Name="BtnClearSearch" Content="Clear" Margin="8,0,8,0" IsEnabled="False" ToolTip="Empty the search box"/>
         <Button x:Name="BtnScan" Content="Scan" Style="{StaticResource Accent}" MinWidth="90" Margin="0"/>
       </StackPanel>
       <StackPanel VerticalAlignment="Center">
@@ -762,7 +763,7 @@ try {
     $icon = Get-AssetImage 'Network-Scanner.ico'
     if ($icon) { $window.Icon = $icon }
     $ui = @{}
-    foreach ($n in 'BtnLook', 'BtnHelp', 'BtnAbout', 'TxtStatus', 'Progress', 'TxtSearch', 'TxtHint', 'BtnScan', 'TxtSummary', 'TxtNetwork', 'BtnForget', 'BtnCopy', 'BtnWeb', 'BtnName', 'TxtNote', 'Grid') { $ui[$n] = $window.FindName($n) }
+    foreach ($n in 'BtnLook', 'BtnHelp', 'BtnAbout', 'TxtStatus', 'Progress', 'TxtSearch', 'TxtHint', 'BtnClearSearch', 'BtnScan', 'TxtSummary', 'TxtNetwork', 'BtnForget', 'BtnCopy', 'BtnWeb', 'BtnName', 'TxtNote', 'Grid') { $ui[$n] = $window.FindName($n) }
     $script:UI = $ui
     $setLook = { $ui.BtnLook.Content = switch ($script:Settings.Look) { 'Dark' { 'Look: Dark' } 'System' { 'Look: Auto' } default { 'Look: Light' } } }
     & $setLook
@@ -782,7 +783,9 @@ try {
     $ui.BtnForget.Add_Click({ Invoke-Safely { Remove-KnownDevice } })
     $ui.BtnCopy.Add_Click({ $d = $ui.Grid.SelectedItem; if ($d) { [Windows.Clipboard]::SetText($d.Ip); Set-Status "Copied $($d.Ip)." } })
     $ui.BtnWeb.Add_Click({ Invoke-Safely { $d = $ui.Grid.SelectedItem; if ($d) { Start-Process "http://$($d.Ip)" } } })
-    $ui.TxtSearch.Add_TextChanged({ $ui.TxtHint.Visibility = if ($ui.TxtSearch.Text) { 'Collapsed' } else { 'Visible' }; Update-Filter })
+    $ui.TxtSearch.Add_TextChanged({ $ui.TxtHint.Visibility = if ($ui.TxtSearch.Text) { 'Collapsed' } else { 'Visible' }; $ui.BtnClearSearch.IsEnabled = [bool]$ui.TxtSearch.Text; Update-Filter })
+    $ui.BtnClearSearch.Add_Click({ $ui.TxtSearch.Clear(); [void]$ui.TxtSearch.Focus() })
+    $ui.TxtSearch.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq 'Escape' -and $ui.TxtSearch.Text) { $e.Handled = $true; $ui.TxtSearch.Clear() } })
     $timer = New-Object Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(200)
     $timer.Add_Tick({ try { Update-Scan } catch { Write-AppLog "Update: $($_.Exception.Message)"; $script:ScanStarted = $null; $ui.BtnScan.IsEnabled = $true; $ui.BtnScan.Content = 'Scan' } })
