@@ -17,11 +17,20 @@
     Copyright: (c) 2026 Jason Rhodes - MIT licence (see LICENSE)
     Version:   see $script:AppVersion below and CHANGELOG.md
     Runs in Windows PowerShell 5.1 on an STA thread (WPF needs it).
+
+    Demo mode (for tests and README pictures): -Demo, or NETWORK_SCANNER_DEMO=1. It shows
+    made-up devices (192.168.50.x, documentation hardware addresses) and never sends a
+    packet: no ping, no name lookup, no neighbour table, no browser. Names you give and
+    devices you forget are kept in memory only, so settings.json keeps your real devices.
+    NETWORK_SCANNER_TEST_HOOK=<script> is dot-sourced just before the window opens (tests).
 #>
 
 #Requires -Version 5.1
 
+param([switch]$Demo)
+
 $ErrorActionPreference = 'Stop'
+$script:Demo = $Demo.IsPresent -or ($env:NETWORK_SCANNER_DEMO -eq '1')
 
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Network Scanner v<version>".
@@ -41,7 +50,9 @@ $script:AppId       = 'jason4bury.Network-Scanner'   # taskbar ID; the shortcut 
 # WPF needs an STA thread. Started any other way, restart in Windows PowerShell with -STA.
 if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    Start-Process -FilePath $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$PSCommandPath`"")
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$PSCommandPath`"")
+    if ($script:Demo) { $relaunch += '-Demo' }
+    Start-Process -FilePath $ps -ArgumentList $relaunch
     return
 }
 
@@ -373,8 +384,10 @@ public static class NsScan {
     public static int Total;
     public static List<NsDevice> Result = new List<NsDevice>();
     public static string Failure;
+    public static bool Blocked;   // demo mode: set once at start, and no ping or name lookup can ever be sent
 
     public static void Start(string[] ips) {
+        if (Blocked) throw new InvalidOperationException("Demo mode: the scan never touches the network.");
         Busy = true; Done = 0; Total = ips.Length; Failure = null; Result = new List<NsDevice>();
         Task.Run(async () => {
             try {
@@ -402,6 +415,7 @@ public static class NsScan {
     }
 
     public static async Task<string> NameOf(string ip) {
+        if (Blocked) return "";
         try {
             var t = Dns.GetHostEntryAsync(ip);
             if (await Task.WhenAny(t, Task.Delay(1500)) == t && t.Status == TaskStatus.RanToCompletion) {
@@ -421,10 +435,63 @@ public static class NsScan {
 '@
 }
 #endregion SCAN
+if ($script:Demo) { [NsScan]::Blocked = $true }
+
+#region DEMO
+# ---------------------------------------------------------------------------
+#  Demo mode: a made-up home network. 192.168.50.x addresses, hardware
+#  addresses from the documentation block 00:00:5E:00:53:xx (RFC 7042), and
+#  locally administered ones (second digit 2, 6, A or E) for the phones that
+#  use a private Wi-Fi address. Nothing here reads or sends anything.
+# ---------------------------------------------------------------------------
+$script:DemoPc = 'DEMO-PC'
+function Get-DemoDevice {
+    <# The made-up answers: what a ping sweep would find, plus the neighbour table. #>
+    $up = @(
+        @{ Ip = '192.168.50.1';  NetName = 'router.home';   Ping = '1 ms' }
+        @{ Ip = '192.168.50.12'; NetName = '';              Ping = '18 ms' }
+        @{ Ip = '192.168.50.15'; NetName = 'demo-nas.home'; Ping = '2 ms' }
+        @{ Ip = '192.168.50.17'; NetName = 'printer.home';  Ping = '6 ms' }
+        @{ Ip = '192.168.50.44'; NetName = '';              Ping = '12 ms' }
+        @{ Ip = '192.168.50.57'; NetName = '';              Ping = '35 ms' }
+    )
+    $neigh = @{
+        '192.168.50.1'  = @{ Mac = '00:00:5E:00:53:01'; State = 'Reachable' }
+        '192.168.50.12' = @{ Mac = '00:00:5E:00:53:12'; State = 'Reachable' }
+        '192.168.50.15' = @{ Mac = '00:00:5E:00:53:15'; State = 'Reachable' }
+        '192.168.50.17' = @{ Mac = '00:00:5E:00:53:17'; State = 'Reachable' }
+        '192.168.50.18' = @{ Mac = '0A:00:5E:00:53:18'; State = 'Stale' }
+        '192.168.50.23' = @{ Mac = '6E:00:5E:00:53:23'; State = 'Stale' }
+        '192.168.50.31' = @{ Mac = '00:00:5E:00:53:31'; State = 'Stale' }
+        '192.168.50.44' = @{ Mac = '00:00:5E:00:53:44'; State = 'Reachable' }
+        '192.168.50.57' = @{ Mac = '00:00:5E:00:53:57'; State = 'Reachable' }
+    }
+    $found = New-Object 'Collections.Generic.List[NsDevice]'
+    foreach ($u in $up) { $found.Add((New-Object NsDevice -Property @{ Ip = $u.Ip; Up = $true; State = 'Up'; Ping = $u.Ping; NetName = $u.NetName })) }
+    return @{ Found = $found; Neighbours = $neigh }
+}
+function Get-DemoKnown {
+    <# Devices the demo already "knows", so the made-up newcomer (.57) shows as New. #>
+    $since = (Get-Date).AddDays(-24).ToString('s')
+    $k = @{}
+    foreach ($m in @(
+            @('00:00:5E:00:53:01', 'Router'), @('00:00:5E:00:53:12', 'Living room TV'), @('00:00:5E:00:53:15', 'NAS'),
+            @('00:00:5E:00:53:17', 'Printer'), @('0A:00:5E:00:53:18', ''), @('6E:00:5E:00:53:23', "Sam's phone"),
+            @('00:00:5E:00:53:31', 'Smart plug'), @('00:00:5E:00:53:44', 'Games console'), @('00:00:5E:00:53:20', ''))) {
+        $k[$m[0]] = [pscustomobject]@{ Name = $m[1]; First = $since; Last = $since; Ip = '' }
+    }
+    return $k
+}
+#endregion DEMO
 
 function Get-HomeNetwork {
     <# The network this PC is on: the adapter with a gateway (Wi-Fi or cable), its address and size. #>
-    $cfg = @(Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' })
+    if ($script:Demo) {
+        $ips = [string[]](1..254 | ForEach-Object { "192.168.50.$_" })
+        return [pscustomobject]@{ Alias = 'Wi-Fi'; Ip = '192.168.50.20'; Prefix = 24; Gateway = '192.168.50.1'; Ips = $ips
+                                  Wifi = 'Wi-Fi DemoNet, signal 90%, 5 GHz'; Range = '192.168.50.1 - 192.168.50.254' }
+    }
+    $cfg =@(Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' })
     if (-not $cfg.Count) { return $null }
     $c = $cfg[0]
     $ip = @($c.IPv4Address)[0]
@@ -450,6 +517,7 @@ function Get-HomeNetwork {
 
 function Get-Neighbours {
     <# Windows' neighbour (ARP) table: hardware addresses, and devices that were heard from but don't answer a ping. #>
+    if ($script:Demo) { return (Get-DemoDevice).Neighbours }
     $map = @{}
     try {
         foreach ($n in Get-NetNeighbor -AddressFamily IPv4 -ErrorAction Stop) {
@@ -610,11 +678,16 @@ function Invoke-Safely([scriptblock]$Action) {
 
 # Known devices, by hardware address: @{ 'AA:BB:..' = @{ Name; First; Last; Ip } }, kept in settings.json.
 function Get-Known {
+    if ($script:Demo) {   # demo: in memory only, so settings.json keeps your real devices
+        if ($null -eq $script:DemoKnown) { $script:DemoKnown = Get-DemoKnown }
+        return $script:DemoKnown.Clone()
+    }
     $k = @{}
     if ($script:Settings.Known) { foreach ($p in $script:Settings.Known.PSObject.Properties) { $k[$p.Name] = $p.Value } }
     return $k
 }
 function Save-Known($Known) {
+    if ($script:Demo) { $script:DemoKnown = $Known.Clone(); return }
     $o = New-Object PSObject
     foreach ($m in $Known.Keys) { $o | Add-Member -NotePropertyName $m -NotePropertyValue ([pscustomobject]@{ Name = [string]$Known[$m].Name; First = [string]$Known[$m].First; Last = [string]$Known[$m].Last; Ip = [string]$Known[$m].Ip }) }
     $script:Settings.Known = $o
@@ -636,6 +709,14 @@ function Start-Scan {
     if (-not $net) { Set-Status "This PC isn't connected to a network." 'Bad'; return }
     $script:Net = $net
     $script:UI.TxtNetwork.Text = "$($net.Alias): this PC is $($net.Ip), the router is $($net.Gateway), scanning $($net.Range)$(if ($net.Wifi) { "  ·  $($net.Wifi)" })"
+    if ($script:Demo) {
+        # Made-up answers, handed straight to Update-Scan: [NsScan]::Start is never called (and would refuse).
+        [NsScan]::Result = (Get-DemoDevice).Found; [NsScan]::Failure = $null
+        [NsScan]::Total = $net.Ips.Count; [NsScan]::Done = $net.Ips.Count
+        $script:ScanStarted = (Get-Date).AddSeconds(-2.1)
+        Write-AppLog 'Demo scan: made-up devices, nothing sent on the network'
+        return
+    }
     [NsScan]::Start($net.Ips)
     $script:UI.BtnScan.IsEnabled = $false; $script:UI.BtnScan.Content = 'Scanning...'
     $script:UI.Progress.Visibility = 'Visible'
@@ -668,8 +749,10 @@ function Update-Scan {
         if ($neigh[$ip].State -notin 'Reachable', 'Stale', 'Delay', 'Probe') { continue }
         $byIp[$ip] = New-Object NsDevice -Property @{ Ip = $ip; Up = $false; State = 'Quiet'; Ping = '' }
     }
-    $self = New-Object NsDevice -Property @{ Ip = $script:Net.Ip; Up = $true; State = 'This PC'; Ping = ''; NetName = $env:COMPUTERNAME }
-    try { $self.Mac = ((Get-NetAdapter -Name $script:Net.Alias -ErrorAction Stop).MacAddress).Replace('-', ':') } catch { Write-Verbose 'no mac' }
+    $pcName = if ($script:Demo) { $script:DemoPc } else { $env:COMPUTERNAME }
+    $self = New-Object NsDevice -Property @{ Ip = $script:Net.Ip; Up = $true; State = 'This PC'; Ping = ''; NetName = $pcName }
+    if ($script:Demo) { $self.Mac = '00:00:5E:00:53:20' }
+    else { try { $self.Mac = ((Get-NetAdapter -Name $script:Net.Alias -ErrorAction Stop).MacAddress).Replace('-', ':') } catch { Write-Verbose 'no mac' } }
     $byIp[$self.Ip] = $self
     $newCount = 0
     $firstScan = ($known.Count -eq 0)   # the first scan doesn't mark everything as new
@@ -689,7 +772,7 @@ function Update-Scan {
             $d.Seen = 'New today'
         }
         if (-not $d.Name) { $d.Name = Get-DefaultName $d }
-        if ($d.State -eq 'This PC' -and -not $known[$key].Name) { $d.Name = "This PC ($env:COMPUTERNAME)" }
+        if ($d.State -eq 'This PC' -and -not $known[$key].Name) { $d.Name = "This PC ($pcName)" }
     }
     Save-Known $known
     $script:Items.Clear()
@@ -698,7 +781,7 @@ function Update-Scan {
     $script:UI.TxtSummary.Text = "$($script:Items.Count) devices on your network" + $(if ($newCount) { "  ·  $newCount new" } else { '' })
     $script:UI.TxtSummary.Foreground = Get-Brush $(if ($newCount) { 'Warn' } else { 'Ink' })
     $quiet = $script:Items.Count - $up
-    Set-Status ("Scanned at {0:HH:mm} in {1} s: {2} answered a ping{3}." -f (Get-Date), $secs, $up, $(if ($quiet) { ", $quiet more were heard from but don't answer pings (Quiet)" } else { '' }))
+    Set-Status ("{4}Scanned at {0:HH:mm} in {1} s: {2} answered a ping{3}." -f (Get-Date), $secs, $up, $(if ($quiet) { ", $quiet more were heard from but don't answer pings (Quiet)" } else { '' }), $(if ($script:Demo) { 'Demo (made-up devices). ' } else { '' }))
     Write-AppLog "Scan: $($script:Items.Count) devices, $newCount new"
     Update-Filter
 }
@@ -782,7 +865,11 @@ try {
     $ui.BtnName.Add_Click({ Invoke-Safely { Rename-Device } })
     $ui.BtnForget.Add_Click({ Invoke-Safely { Remove-KnownDevice } })
     $ui.BtnCopy.Add_Click({ $d = $ui.Grid.SelectedItem; if ($d) { [Windows.Clipboard]::SetText($d.Ip); Set-Status "Copied $($d.Ip)." } })
-    $ui.BtnWeb.Add_Click({ Invoke-Safely { $d = $ui.Grid.SelectedItem; if ($d) { Start-Process "http://$($d.Ip)" } } })
+    $ui.BtnWeb.Add_Click({ Invoke-Safely {
+        $d = $ui.Grid.SelectedItem
+        if ($d -and $script:Demo) { Set-Status "Demo: a made-up device has no web page, so the browser isn't opened."; return }
+        if ($d) { Start-Process "http://$($d.Ip)" }
+    } })
     $ui.TxtSearch.Add_TextChanged({ $ui.TxtHint.Visibility = if ($ui.TxtSearch.Text) { 'Collapsed' } else { 'Visible' }; $ui.BtnClearSearch.IsEnabled = [bool]$ui.TxtSearch.Text; Update-Filter })
     $ui.BtnClearSearch.Add_Click({ $ui.TxtSearch.Clear(); [void]$ui.TxtSearch.Focus() })
     $ui.TxtSearch.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq 'Escape' -and $ui.TxtSearch.Text) { $e.Handled = $true; $ui.TxtSearch.Clear() } })
@@ -791,7 +878,8 @@ try {
     $timer.Add_Tick({ try { Update-Scan } catch { Write-AppLog "Update: $($_.Exception.Message)"; $script:ScanStarted = $null; $ui.BtnScan.IsEnabled = $true; $ui.BtnScan.Content = 'Scan' } })
     $window.Add_ContentRendered({ Invoke-Safely { $timer.Start(); Start-Scan } })
     $window.Add_Closed({ $timer.Stop() })
-    Write-AppLog "Started v$script:AppVersion from $script:ProgramDir"
+    Write-AppLog "Started v$script:AppVersion from $script:ProgramDir$(if ($script:Demo) { ' (demo mode: no network traffic)' })"
+    if ($env:NETWORK_SCANNER_TEST_HOOK) { . $env:NETWORK_SCANNER_TEST_HOOK }
     [void]$window.ShowDialog()
 } catch {
     Write-AppLog "Error: $($_.Exception.Message)"

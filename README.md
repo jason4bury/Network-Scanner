@@ -60,6 +60,8 @@ Double-click **Build.cmd** in the repo folder. It reads `build.json`, checks eve
 
 It scans the network this PC is on (the adapter with a router). On a network bigger than 1,024 addresses it scans this PC's own block of 254, so a scan stays quick.
 
+**Demo mode:** start the script with `-Demo` (or set `NETWORK_SCANNER_DEMO=1`) to see a made-up network (192.168.50.x addresses, documentation hardware addresses). It sends nothing at all on the network and doesn't save the made-up devices. The README picture was taken this way. `tools\Test-Demo.ps1` checks it.
+
 ## 📝 Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).

@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.04] - 2026-12-26
 
+### Added
+- **Demo mode** for tests and pictures: start it with `-Demo` (or set `NETWORK_SCANNER_DEMO=1`) and it shows a made-up home network instead of scanning yours. Nothing at all is sent on the network, and your saved device names are left alone.
+
 ### Changed
 - Behind the scenes only: notes in the code now explain each place where the app ignores a problem on purpose (for example when it can't read the Windows light or dark setting, it simply uses the light look). Nothing works differently.
 
