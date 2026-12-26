@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Network Scanner v<version>".
 $script:AppName     = 'Network Scanner'
-$script:AppVersion  = '1.03'
+$script:AppVersion  = '1.04'
 $script:Description = 'PowerShell/WPF tool for listing every device on the home network'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Network-Scanner'
@@ -124,7 +124,7 @@ function Test-DarkLook {
         'Dark' { return $true }
         'System' {
             try { return ([int](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme -eq 0) }
-            catch { return $false }
+            catch { return $false }  # deliberate: the Windows light/dark setting cannot be read, so the light look
         }
         default { return $false }
     }
@@ -391,7 +391,7 @@ public static class NsScan {
                                 lock (found) found.Add(d);
                             }
                         }
-                    } catch { }
+                    } catch { /* deliberate: an address that does not answer is left out */ }
                     finally { gate.Release(); System.Threading.Interlocked.Increment(ref Done); }
                 }).ToArray();
                 await Task.WhenAll(jobs);
@@ -408,7 +408,7 @@ public static class NsScan {
                 var n = t.Result.HostName;
                 if (!string.IsNullOrEmpty(n) && n != ip) return n;
             }
-        } catch { }
+        } catch { /* deliberate: no name for that address; the IP is shown */ }
         return "";
     }
 
@@ -625,7 +625,7 @@ $script:Items = New-Object Collections.ObjectModel.ObservableCollection[NsDevice
 
 function Format-Seen([string]$When) {
     if (-not $When) { return '' }
-    try { $d = [datetime]::Parse($When) } catch { return $When }
+    try { $d = [datetime]::Parse($When) } catch { return $When }  # deliberate: not a date we know, so it is shown as written
     if ($d.Date -eq (Get-Date).Date) { return "today $($d.ToString('HH:mm'))" }
     return $d.ToString('d MMM yyyy')
 }
