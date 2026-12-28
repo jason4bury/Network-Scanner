@@ -35,7 +35,7 @@ $script:Demo = $Demo.IsPresent -or ($env:NETWORK_SCANNER_DEMO -eq '1')
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Network Scanner v<version>".
 $script:AppName     = 'Network Scanner'
-$script:AppVersion  = '1.06'
+$script:AppVersion  = '1.07'
 $script:Description = 'PowerShell/WPF tool for listing every device on the home network'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Network-Scanner'
@@ -554,6 +554,8 @@ Type in the search box to find a device by its name, IP address or hardware addr
 === More
 ## Look
 The Look button switches between Light, Dark and the same as Windows, from the next start.
+## Opening Help
+Press F1 (or the Help button) to open this Help.
 '@
 
 function Show-Help {
@@ -675,7 +677,7 @@ STYLES
       <DockPanel VerticalAlignment="Center">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnLook"/>
-          <Button x:Name="BtnHelp" Content="Help"/>
+          <Button x:Name="BtnHelp" Content="Help" ToolTip="Help (F1)"/>
           <Button x:Name="BtnAbout" Content="About" Margin="0"/>
         </StackPanel>
         <TextBlock x:Name="TxtStatus" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{Soft}" Margin="0,0,16,0"/>
@@ -915,6 +917,7 @@ try {
         Set-Status 'Look saved. It is used the next time the app starts.'
     })
     $ui.BtnHelp.Add_Click({ Show-Help })
+    $window.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq 'F1') { $e.Handled = $true; Show-Help } })
     $ui.BtnAbout.Add_Click({ Show-About -Owner $window })
     $ui.Grid.ItemsSource = $script:Items
     $ui.Grid.Add_SelectionChanged({ Update-Buttons })
